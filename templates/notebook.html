@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Research LLM</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-gray-950 text-white min-h-screen">
+
+<div class="max-w-7xl mx-auto p-8">
+
+    <div class="flex items-center gap-4 mb-8">
+
+        <a
+            href="/"
+            class="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded-xl"
+        >
+            🏠 Home
+        </a>
+
+        <h1
+            id="notebook-title"
+            class="text-4xl font-bold"
+        >
+            Loading...
+        </h1>
+
+        <button
+            id="rename-btn"
+            class="bg-blue-600 px-4 py-2 rounded-xl"
+        >
+            Rename
+        </button>
+
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+
+        <!-- Sources -->
+
+        <div class="bg-gray-900 rounded-2xl p-6">
+
+            <h2 class="text-2xl font-bold mb-6">
+                Sources
+            </h2>
+            
+
+            <div class="space-y-3">
+
+                <form id="youtube-form">
+
+                    <input
+                        id="youtube-url"
+                        type="text"
+                        name="youtube_url"
+                        placeholder="Paste YouTube URL"
+                        class="w-full bg-gray-800 p-3 rounded-xl mb-3"
+                    >
+
+                    <button
+                        type="submit"
+                        class="w-full bg-red-600 py-3 rounded-xl"
+                    >
+                        + Add YouTube
+                    </button>
+
+                </form>
+
+                <form
+                    id="pdf-form"
+                    enctype="multipart/form-data"
+                >
+
+                    <input
+                        id="pdf-file"
+                        type="file"
+                        name="pdf"
+                        accept=".pdf"
+                        class="w-full mb-3"
+                    >
+
+                    <button
+                        type="submit"
+                        class="w-full bg-green-600 py-3 rounded-xl"
+                    >
+                        + Upload PDF
+                    </button>
+
+                </form>
+
+                <form
+                    id="docx-form"
+                    enctype="multipart/form-data"
+                >
+
+                    <input
+                        id="docx-file"
+                        type="file"
+                        name="docx"
+                        accept=".docx"
+                        class="w-full mb-3"
+                    >
+
+                    <button
+                        type="submit"
+                        class="w-full bg-blue-600 py-3 rounded-xl"
+                    >
+                        + Upload DOCX
+                    </button>
+
+                </form>
+
+                <form id="text-form">
+
+                    <textarea
+                        id="text-content"
+                        name="text_content"
+                        placeholder="Paste your notes here..."
+                        class="w-full bg-gray-800 rounded-xl p-3 mb-3 text-white"
+                        rows="6"
+                    ></textarea>
+
+                    <button
+                        type="submit"
+                        class="w-full bg-purple-600 py-3 rounded-xl"
+                    >
+                        + Add Text
+                    </button>
+
+                </form>
+
+            </div>
+
+            <hr class="my-6 border-gray-700">
+            <h3
+                id="sources-title"
+                class="font-bold mb-3"
+            >
+                Current Sources
+            </h3>
+
+            <div id="sources-container">
+                Loading sources...
+            </div>
+
+            
+        </div>
+
+        <!-- Chat -->
+
+        <div class="lg:col-span-2 bg-gray-900 rounded-2xl p-6">
+
+            <h2 class="text-2xl font-bold mb-6">
+                Chat
+            </h2>
+<div class="space-y-4 mb-6">
+
+            <div
+                id="chat-container"
+                class="space-y-4 mb-6"
+            >
+            </div>
+            
+            </div>
+            <form id="chat-form">
+
+                <textarea
+                    id="question"
+                    name="question"
+                    rows="4"
+                    class="w-full bg-gray-800 p-3 rounded-xl"
+                    placeholder="Ask anything..."
+                ></textarea>
+
+            <button
+                id="ask-btn"
+                type="submit"
+                class="mt-3 bg-blue-600 px-6 py-3 rounded-xl"
+            >
+                Ask
+            </button>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+
+const notebookId =
+window.location.pathname.split("/").pop()
+
+async function loadNotebook() {
+
+    const response =
+    await fetch(`/api/notebook/${notebookId}`)
+
+    const data =
+    await response.json()
+
+    document.getElementById(
+        "notebook-title"
+    ).innerText = data.title
+
+    const sourcesContainer =
+    document.getElementById(
+        "sources-container"
+    )
+
+    document.getElementById(
+        "sources-title"
+    ).innerText =
+    `Current Sources (${data.sources.length})`
+
+    sourcesContainer.innerHTML = ""
+    if(
+        data.sources.length === 0
+    ){
+
+        sourcesContainer.innerHTML = `
+
+        <div class="text-gray-400">
+
+            No sources added yet.
+
+            <br><br>
+
+            Upload a PDF, DOCX,
+            YouTube video or add text.
+
+        </div>
+
+        `
+
+    }
+
+    
+    data.sources.forEach(source => {
+
+        sourcesContainer.innerHTML += `
+
+        <div class="bg-gray-800 p-3 rounded-xl mb-2">
+
+            <div class="flex justify-between items-center">
+
+                <div>
+
+                    ${source.source_type === "pdf"
+                        ? "📄"
+                        : source.source_type === "docx"
+                        ? "📘"
+                        : source.source_type === "youtube"
+                        ? "🎥"
+                        : "📝"
+                    }
+                    ${source.source_name}
+                    <div
+                        class="text-sm text-gray-400 mt-2"
+                    >
+                        ${source.preview || ""}
+                    </div>
+
+                </div>
+
+                <button
+                    onclick="deleteSource('${source.id}')"
+                    class="bg-red-600 px-3 py-1 rounded-lg"
+                >
+                    Delete
+                </button>
+
+            </div>
+
+        </div>
+
+        `
+
+})
+
+const chatContainer =
+document.getElementById(
+    "chat-container"
+)
+
+chatContainer.innerHTML = ""
+
+data.chat_history.forEach(chat => {
+
+    chatContainer.innerHTML += `
+
+    <div class="flex justify-end mb-3">
+
+        <div class="bg-blue-600 p-4 rounded-2xl max-w-xl">
+            ${chat.user}
+        </div>
+
+    </div>
+
+    <div class="flex justify-start mb-6">
+
+        <div class="bg-gray-800 p-4 rounded-2xl max-w-2xl">
+            ${chat.assistant}
+        </div>
+
+    </div>
+
+    `
+
+})
+
+}
+
+loadNotebook()
+setTimeout(() => {
+    window.scrollTo(
+        0,
+        document.body.scrollHeight
+    )
+}, 100)
+
+document
+.getElementById("chat-form")
+.addEventListener(
+    "submit",
+    async function(e) {
+
+        e.preventDefault()
+        const askBtn =
+        document.getElementById(
+            "ask-btn"
+        )
+        const questionBox =
+        document.getElementById("question")
+
+        questionBox.disabled = true
+
+        askBtn.innerText =
+        "Working..."
+
+        askBtn.disabled = true
+
+        const question =
+        document.getElementById(
+            "question"
+        ).value
+
+        document.getElementById(
+            "question"
+        ).value=""
+
+        const chatContainer =
+        document.getElementById(
+            "chat-container"
+        )
+
+        chatContainer.innerHTML += `
+
+        <div class="flex justify-end mb-3">
+
+            <div class="bg-blue-600 p-4 rounded-2xl max-w-xl">
+                ${question}
+            </div>
+
+        </div>
+
+        `
+
+        chatContainer.innerHTML += `
+
+        <div
+            id="typing-bubble"
+            class="flex justify-start mb-6"
+        >
+
+            <div class="bg-gray-800 p-4 rounded-2xl">
+                Thinking...
+            </div>
+
+        </div>
+
+        `
+
+        const response =
+        await fetch(
+            `/chat/${notebookId}`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type":
+                    "application/x-www-form-urlencoded"
+                },
+                body:
+                `question=${encodeURIComponent(question)}`
+            }
+        )
+
+        const responseText =
+        await response.text()
+
+        console.log(responseText)
+
+        document
+        .getElementById(
+            "typing-bubble"
+        )
+        ?.remove()
+
+        loadNotebook()
+
+        setTimeout(() => {
+            window.scrollTo(
+                0,
+                document.body.scrollHeight
+            )
+        }, 100)
+        
+        askBtn.innerText =
+        "Ask"
+
+        askBtn.disabled = false
+        questionBox.disabled = false
+        questionBox.focus()
+
+    }
+)
+document
+.getElementById("text-form")
+.addEventListener(
+    "submit",
+    async function(e){
+
+        e.preventDefault()
+
+        const text =
+        document.getElementById(
+            "text-content"
+        ).value
+
+        await fetch(
+            `/add-text/${notebookId}`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type":
+                    "application/x-www-form-urlencoded"
+                },
+                body:
+                `text_content=${encodeURIComponent(text)}`
+            }
+        )
+
+        document.getElementById(
+            "text-content"
+        ).value = ""
+
+        loadNotebook()
+        setTimeout(() => {
+            window.scrollTo(
+                0,
+                document.body.scrollHeight
+            )
+        }, 100)
+    }
+)
+document
+.getElementById("youtube-form")
+.addEventListener(
+    "submit",
+    async function(e){
+
+        e.preventDefault()
+
+        const youtubeUrl =
+        document.getElementById(
+            "youtube-url"
+        ).value
+
+        await fetch(
+            `/add-youtube/${notebookId}`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type":
+                    "application/x-www-form-urlencoded"
+                },
+                body:
+                `youtube_url=${encodeURIComponent(youtubeUrl)}`
+            }
+        )
+
+        document.getElementById(
+            "youtube-url"
+        ).value = ""
+
+        loadNotebook()
+        setTimeout(() => {
+            window.scrollTo(
+                0,
+                document.body.scrollHeight
+            )
+        }, 100)
+    }
+)
+
+async function deleteSource(sourceId) {
+
+    if (
+        !confirm(
+            "Delete this source?"
+        )
+    ) {
+        return
+    }
+
+    await fetch(
+        `/delete-source/${sourceId}`,
+        {
+            method: "POST"
+        }
+    )
+
+    loadNotebook()
+    setTimeout(() => {
+        window.scrollTo(
+            0,
+            document.body.scrollHeight
+        )
+    }, 100)
+}
+
+
+document
+.getElementById("pdf-form")
+.addEventListener(
+    "submit",
+    async function(e){
+
+        e.preventDefault()
+
+        const file =
+        document.getElementById(
+            "pdf-file"
+        ).files[0]
+
+        const formData =
+        new FormData()
+
+        formData.append(
+            "pdf",
+            file
+        )
+
+        await fetch(
+            `/add-pdf/${notebookId}`,
+            {
+                method: "POST",
+                body: formData
+            }
+        )
+
+        document.getElementById(
+            "pdf-file"
+        ).value = ""
+
+        loadNotebook()
+        setTimeout(() => {
+            window.scrollTo(
+                0,
+                document.body.scrollHeight
+            )
+        }, 100)
+    }
+)
+document
+.getElementById("docx-form")
+.addEventListener(
+    "submit",
+    async function(e){
+
+        e.preventDefault()
+
+        const file =
+        document.getElementById(
+            "docx-file"
+        ).files[0]
+
+        const formData =
+        new FormData()
+
+        formData.append(
+            "docx",
+            file
+        )
+
+        await fetch(
+            `/add-docx/${notebookId}`,
+            {
+                method: "POST",
+                body: formData
+            }
+        )
+
+        document.getElementById(
+            "docx-file"
+        ).value = ""
+
+        loadNotebook()
+        setTimeout(() => {
+            window.scrollTo(
+                0,
+                document.body.scrollHeight
+            )
+        }, 100)
+    }
+)
+document
+.getElementById("rename-btn")
+.addEventListener(
+    "click",
+    async function(){
+
+        const currentTitle =
+        document.getElementById(
+            "notebook-title"
+        ).innerText
+
+        const newTitle =
+        prompt(
+            "Enter new notebook name:",
+            currentTitle
+        )
+
+        if(
+            !newTitle
+        ){
+            return
+        }
+
+        await fetch(
+            `/rename-notebook/${notebookId}`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type":
+                    "application/x-www-form-urlencoded"
+                },
+                body:
+                `title=${encodeURIComponent(newTitle)}`
+            }
+        )
+
+        loadNotebook()
+        setTimeout(() => {
+            window.scrollTo(
+                0,
+                document.body.scrollHeight
+            )
+        }, 100)
+    }
+)
+document
+.getElementById("question")
+.addEventListener(
+    "keydown",
+    function(e){
+
+        if(
+            e.key === "Enter" &&
+            !e.shiftKey
+        ){
+            e.preventDefault()
+
+            document
+            .getElementById(
+                "chat-form"
+            )
+            .requestSubmit()
+        }
+
+    }
+)
+</script>
+
+</body>
+</html>

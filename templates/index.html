@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YouTube Notebook</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-gray-950 text-white min-h-screen">
+
+    <div class="max-w-7xl mx-auto p-8">
+
+        <!-- Header -->
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-10">
+
+            <h1 class="text-4xl font-bold">
+                📚  Research LLM
+            </h1>
+
+            <button
+                id="new-notebook-btn"
+                class="bg-blue-600 hover:bg-blue-700 px-6 py-3 rounded-xl font-semibold"
+            >
+                + New Notebook
+            </button>
+            
+        </div>
+
+        <!-- Section Title -->
+        <div class="mb-6">
+            <h2 class="text-2xl font-semibold">
+                Recent Notebooks
+            </h2>
+
+            <input
+                id="search-box"
+                type="text"
+                placeholder="🔍 Search notebooks..."
+                class="mt-4 w-full bg-gray-900 border border-gray-800 rounded-xl p-3"
+            />
+
+        </div>
+
+        <!-- No Videos -->
+        {% if notebooks|length == 0 %}
+
+        <div class="bg-gray-900 rounded-2xl p-10 text-center border border-gray-800">
+
+            <h3 class="text-2xl font-bold mb-3">
+                No notebooks yet
+            </h3>
+
+            <p class="text-gray-400">
+                Paste a YouTube URL above and create your first notebook.
+            </p>
+
+        </div>
+
+        {% endif %}
+
+        <!-- Cards Grid -->
+        <div
+            id="notebook-grid"
+            class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+        >
+        </div>
+
+    </div>
+
+    <script>
+
+    async function loadNotebooks() {
+
+        const response = await fetch(
+            "/api/notebooks"
+        )
+
+        const data = await response.json()
+
+        allNotebooks =
+        data.notebooks
+
+        const grid = document.getElementById(
+            "notebook-grid"
+        )
+
+        grid.innerHTML = ""
+
+        data.notebooks.forEach(
+            notebook => {
+
+                grid.innerHTML += `
+
+                <a 
+                    href="/notebook/${notebook.id}"
+                    class = "block"
+                >
+
+                    <div class="bg-gray-900 rounded-2xl overflow-hidden border border-gray-800 hover:border-blue-500 transition duration-200 w-full">
+
+                        <div class="h-48 bg-gray-800 flex items-center justify-center text-6xl">
+                            📚
+                        </div>
+
+                        <div class="p-4">
+
+                            <div class="font-semibold text-lg mb-3">
+                                ${notebook.title}
+                            </div>
+
+                            <button
+                                onclick="deleteNotebook('${notebook.id}')"
+                                class="bg-red-600 hover:bg-red-700 px-3 py-1 rounded-lg text-sm"
+                            >
+                                Delete
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                </a>
+
+                `
+
+            }
+        )
+    }
+
+    let allNotebooks = []
+
+    loadNotebooks()
+
+    document
+    .getElementById(
+        "new-notebook-btn"
+    )
+    .addEventListener(
+        "click",
+        async () => {
+
+            const response =
+            await fetch(
+                "/api/new-notebook",
+                {
+                    method: "POST"
+                }
+            )
+
+            const data =
+            await response.json()
+
+            window.location.href =
+            `/notebook/${data.id}`
+        }
+    )
+
+document
+.getElementById(
+    "search-box"
+)
+.addEventListener(
+    "input",
+    function(){
+
+        const search =
+        this.value.toLowerCase()
+
+        const cards =
+        document.querySelectorAll(
+            "#notebook-grid a"
+        )
+
+        cards.forEach(card => {
+
+            const title =
+            card.innerText.toLowerCase()
+
+            if(
+                title.includes(search)
+            ){
+                card.style.display =
+                "block"
+            }
+            else{
+                card.style.display =
+                "none"
+            }
+
+        })
+
+    }
+)
+async function deleteNotebook(notebookId) {
+
+    if (
+        !confirm(
+            "Delete this notebook?"
+        )
+    ) {
+        return
+    }
+
+    await fetch(
+        `/delete-notebook/${notebookId}`,
+        {
+            method: "POST"
+        }
+    )
+
+    loadNotebooks()
+}
+    </script>
+
+</body>
+</html>
